@@ -32,4 +32,5 @@ test('unknown /api route returns a JSON 404', async () => {
 
   const body = await response.json()
   assert.equal(body.success, false)
+  assert.equal(body.error.code, 'NOT_FOUND')
 })
