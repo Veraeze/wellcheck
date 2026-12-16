@@ -6,8 +6,8 @@ WellCheck validates well test data in CSV format against predefined data-quality
 rules and reports errors and warnings before the data is used for engineering
 analysis.
 
-> Status: **Stage 2 (CSV upload and structure checks) complete.** The
-> validation rules, results screen and report are not implemented yet.
+> Status: **Stage 3 (validation engine) complete.** The results screen and the
+> downloadable report are not implemented yet.
 
 ## Project structure
 
@@ -21,18 +21,28 @@ wellcheck/
     src/
       app.js            builds the Express app (no listen)
       server.js         starts the app on port 3001
+      config/
+        validationConfig.js  required columns, 50% threshold
       routes/           URL -> handler wiring
       middleware/
         upload.js       Multer: in-memory, 5 MB, one file
       controllers/
         validationController.js
       services/
-        csvService.js   file-type check, CSV parsing, structure checks
+        csvService.js        file-type check, CSV parsing, structure checks
+        validationService.js runs all rules, sets status, builds summary
+      validators/
+        requiredFields.js    rule A
+        duplicateChecks.js   rule B
+        dateChecks.js        rule C
+        numericChecks.js     rules D to G
+        productionChanges.js rule H
       utils/
         httpError.js    error with HTTP status + user-facing message
     test/
   sample-data/
-    well_tests_sample.csv   synthetic sample data
+    well_tests_sample.csv       synthetic sample data from the brief
+    well_tests_with_issues.csv  synthetic data that triggers every rule
 ```
 
 ## Requirements
@@ -114,6 +124,42 @@ Errors are returned as `{ "success": false, "error": { "code", "message" } }`:
 | 422 | `INVALID_CSV_STRUCTURE` | Rows with the wrong number of fields, unclosed quotes |
 | 500 | `SERVER_ERROR` | Unexpected failure (details are logged, never sent) |
 
+A successful response looks like this (shortened):
+
+```json
+{
+  "success": true,
+  "filename": "well_tests_with_issues.csv",
+  "totalRecords": 12,
+  "validRecords": 5,
+  "invalidRecords": 6,
+  "warningRecords": 1,
+  "totalErrors": 9,
+  "totalWarnings": 2,
+  "productionChangeThreshold": 0.5,
+  "columns": ["well_id", "test_date", "..."],
+  "records": [
+    {
+      "rowNumber": 7,
+      "values": { "well_id": "OML182-W02", "test_date": "2026-11-11", "oil_rate": "0", "...": "..." },
+      "status": "WARNING",
+      "issues": [
+        {
+          "code": "SUSPICIOUS_CHANGE",
+          "field": "oil_rate",
+          "severity": "warning",
+          "message": "oil_rate decreased by 100% (from 320 on 2026-11-10 to 0), above the 50% screening threshold."
+        }
+      ]
+    }
+  ]
+}
+```
+
+`rowNumber` is the row in the CSV file (the header is row 1), so it matches
+the row number shown in a spreadsheet. `values` holds the original text exactly
+as uploaded.
+
 ## Input schema
 
 Required columns (exact, case-sensitive names; spaces around names and a UTF-8
@@ -128,3 +174,42 @@ BOM are ignored). Extra columns are allowed and kept, but not validated.
 | gas_rate | Number | scf/day |
 | choke_size | Number | inches |
 | flowing_pressure | Number | psi |
+
+## Validation rules
+
+Every rule runs on every record; a record is never abandoned after its first
+issue. Original values are never corrected, removed or modified.
+
+| Rule | Code | Severity | Flags |
+|---|---|---|---|
+| A | `MISSING_VALUE` | error | A required field that is empty or only spaces |
+| B | `DUPLICATE_TEST` | error | Every record sharing the same `well_id` and `test_date` |
+| C | `INVALID_DATE` | error | `test_date` not in `YYYY-MM-DD` form, or not a real date (e.g. `2026-02-30`) |
+| D | `INVALID_NUMBER` | error | A numeric field that is not a plain decimal number (e.g. `abc`, `1,200`) |
+| E | `NEGATIVE_RATE` | error | `oil_rate`, `water_rate` or `gas_rate` below zero (zero is accepted) |
+| F | `NEGATIVE_PRESSURE` | error | `flowing_pressure` below zero (zero is accepted) |
+| G | `INVALID_CHOKE_SIZE` | error | `choke_size` zero or negative |
+| H | `SUSPICIOUS_CHANGE` | warning | A rate changing by more than 50% from the previous valid test of the same well |
+
+A missing field is reported once, as missing, not again as an invalid number.
+
+**Record status:** any error makes a record `INVALID`; warnings alone make it
+`WARNING`; no issues makes it `VALID`. A warning never makes a record invalid.
+Record counts and issue counts are reported separately, because one record can
+have several issues.
+
+### Rule H in detail
+
+- Records are grouped by `well_id` and sorted by `test_date`; file order does
+  not matter. Different wells are never compared.
+- Each rate is compared with the **previous valid value of that same rate**:
+  the last earlier test where it was a valid, non-negative number. An invalid
+  value is skipped rather than used as a baseline.
+- Records with an invalid date, and duplicate records, are left out of the
+  comparison because they cannot be placed reliably in time.
+- Change = |new − previous| ÷ previous. A change of exactly 50% is not flagged.
+- If the previous value was 0 and the new value is not, a warning is raised
+  because a percentage change from zero cannot be calculated.
+- The 50% threshold is a configurable screening assumption
+  (`PRODUCTION_CHANGE_THRESHOLD` in `server/src/config/validationConfig.js`),
+  not an established engineering standard.

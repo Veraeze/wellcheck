@@ -32,7 +32,45 @@ test('POST /api/validate accepts the sample CSV', async () => {
   assert.equal(body.success, true)
   assert.equal(body.filename, 'well_tests_sample.csv')
   assert.equal(body.totalRecords, 5)
-  assert.equal(body.records[3].values.oil_rate, '0')
+  assert.equal(body.validRecords, 4)
+  assert.equal(body.totalErrors, 0)
+  // OML182-W02 drops from 320 to 0 oil. Zero is not an error, but the 100%
+  // drop exceeds the 50% screening threshold, so the record is a WARNING.
+  const zeroOil = body.records[3]
+  assert.equal(zeroOil.values.oil_rate, '0')
+  assert.equal(zeroOil.status, 'WARNING')
+  assert.deepEqual(zeroOil.issues.map((i) => i.code), ['SUSPICIOUS_CHANGE'])
+})
+
+test('POST /api/validate returns statuses, issues and summary counts', async () => {
+  const sample = await readFile(
+    new URL('../../sample-data/well_tests_with_issues.csv', import.meta.url),
+  )
+  const { status, body } = await upload(sample, 'well_tests_with_issues.csv')
+  assert.equal(status, 200)
+  assert.deepEqual(
+    {
+      totalRecords: body.totalRecords,
+      validRecords: body.validRecords,
+      invalidRecords: body.invalidRecords,
+      warningRecords: body.warningRecords,
+      totalErrors: body.totalErrors,
+      totalWarnings: body.totalWarnings,
+    },
+    {
+      totalRecords: 12,
+      validRecords: 5,
+      invalidRecords: 6,
+      warningRecords: 1,
+      totalErrors: 9,
+      totalWarnings: 2,
+    },
+  )
+  assert.equal(body.productionChangeThreshold, 0.5)
+
+  const shutIn = body.records.find((r) => r.rowNumber === 7)
+  assert.equal(shutIn.status, 'WARNING')
+  assert.deepEqual(Object.keys(shutIn.issues[0]).sort(), ['code', 'field', 'message', 'severity'])
 })
 
 test('returns 400 when no file is sent', async () => {

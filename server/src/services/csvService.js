@@ -1,15 +1,10 @@
 import { parse } from 'csv-parse/sync'
 import { HttpError } from '../utils/httpError.js'
 
-export const REQUIRED_COLUMNS = [
-  'well_id',
-  'test_date',
-  'oil_rate',
-  'water_rate',
-  'gas_rate',
-  'choke_size',
-  'flowing_pressure',
-]
+import { REQUIRED_COLUMNS } from '../config/validationConfig.js'
+
+// Re-exported so existing imports from this module keep working.
+export { REQUIRED_COLUMNS }
 
 // Checks that an uploaded file really is a CSV text file.
 // The browser-supplied MIME type is not trusted, so this looks at the
