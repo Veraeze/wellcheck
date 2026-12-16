@@ -2,18 +2,27 @@ import { useEffect, useState } from 'react'
 import { LogoMark } from './icons.jsx'
 import './AppHeader.css'
 
-// Title bar with a live backend status indicator (uses GET /api/health).
+const HEALTH_CHECK_INTERVAL_MS = 15000
+
+// Title bar with a live backend status indicator. It calls GET /api/health
+// when the page loads and then every 15 seconds, so the lamp follows the
+// backend if it stops or restarts.
 export default function AppHeader() {
   const [apiStatus, setApiStatus] = useState('checking') // checking | online | offline
 
   useEffect(() => {
     let cancelled = false
-    fetch('/api/health')
-      .then((response) => (response.ok ? response.json() : Promise.reject()))
-      .then((body) => !cancelled && setApiStatus(body.status === 'ok' ? 'online' : 'offline'))
-      .catch(() => !cancelled && setApiStatus('offline'))
+    const check = () =>
+      fetch('/api/health')
+        .then((response) => (response.ok ? response.json() : Promise.reject()))
+        .then((body) => !cancelled && setApiStatus(body.status === 'ok' ? 'online' : 'offline'))
+        .catch(() => !cancelled && setApiStatus('offline'))
+
+    check()
+    const timer = setInterval(check, HEALTH_CHECK_INTERVAL_MS)
     return () => {
       cancelled = true
+      clearInterval(timer)
     }
   }, [])
 

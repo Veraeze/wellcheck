@@ -1,9 +1,23 @@
 import { PRODUCTION_CHANGE_THRESHOLD } from '../config/validationConfig.js'
+import { HttpError } from '../utils/httpError.js'
+import { assertCsvFile, parseWellTestCsv } from './csvService.js'
 import { checkRequiredFields } from '../validators/requiredFields.js'
 import { checkTestDate } from '../validators/dateChecks.js'
 import { checkNumericFields } from '../validators/numericChecks.js'
 import { checkDuplicates } from '../validators/duplicateChecks.js'
 import { checkProductionChanges } from '../validators/productionChanges.js'
+
+// Full pipeline for an uploaded file: check it is a CSV, parse it, validate.
+// Used by both POST /api/validate and POST /api/reports.
+export function validateCsvFile(file) {
+  if (!file) {
+    throw new HttpError(400, 'NO_FILE', 'Choose a CSV file to upload.')
+  }
+  assertCsvFile(file)
+  const { columns, records } = parseWellTestCsv(file.buffer)
+  const { summary, records: results } = validateRecords(records)
+  return { columns, summary, records: results }
+}
 
 // Runs every validation rule on every record and builds the summary.
 // Input: records from parseWellTestCsv ({ rowNumber, values }).

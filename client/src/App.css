@@ -55,6 +55,12 @@
   color: var(--ink-3);
 }
 
+.results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 @media (max-width: 860px) {
   .start-layout {
     grid-template-columns: 1fr;
@@ -66,7 +72,12 @@
     padding: 0.75rem 0.6rem 2rem;
   }
 
-  .results-header .btn {
+  .results-actions {
+    width: 100%;
+    flex-direction: column-reverse;
+  }
+
+  .results-actions .btn {
     width: 100%;
   }
 }

@@ -1,5 +1,6 @@
 // Talks to the WellCheck backend. Contains no validation rules: it only sends
-// the file and turns failures into messages a user can act on.
+// the file, returns results or saves the report, and turns failures into
+// messages a user can act on.
 
 // Short titles for the error codes the backend returns. The backend's own
 // message is shown underneath, because it names the specific problem
@@ -29,35 +30,67 @@ export class ApiError extends Error {
 // Sends one CSV file to POST /api/validate and returns the parsed results.
 // Throws ApiError on any failure.
 export async function validateFile(file) {
+  const response = await postCsv('/api/validate', file)
+  const body = await readJson(response)
+  if (response.ok && body?.success) return body
+  throw toApiError(body)
+}
+
+// Sends the same CSV file to POST /api/reports, which validates it again and
+// returns the report as a CSV file, then saves it to the user's device.
+// Throws ApiError on any failure.
+export async function downloadReport(file) {
+  const response = await postCsv('/api/reports', file)
+  if (!response.ok) throw toApiError(await readJson(response))
+
+  const blob = await response.blob()
+  const disposition = response.headers.get('content-disposition') ?? ''
+  const match = /filename="?([^";]+)"?/.exec(disposition)
+  saveFile(blob, match ? match[1] : 'wellcheck_report.csv')
+}
+
+async function postCsv(url, file) {
   const form = new FormData()
   form.append('file', file)
-
-  let response
   try {
-    response = await fetch('/api/validate', { method: 'POST', body: form })
+    return await fetch(url, { method: 'POST', body: form })
   } catch {
     throw new ApiError(
       'Server unreachable',
       'WellCheck could not reach its server. Check your connection and that the backend is running, then try again.',
     )
   }
+}
 
-  let body = null
+async function readJson(response) {
   try {
-    body = await response.json()
+    return await response.json()
   } catch {
     // Not JSON: for example the dev proxy's response when the backend is down.
+    return null
   }
+}
 
-  if (response.ok && body?.success) return body
-
+function toApiError(body) {
   if (body?.error) {
-    const title = ERROR_TITLES[body.error.code] ?? 'Validation failed'
-    throw new ApiError(title, body.error.message)
+    const title = ERROR_TITLES[body.error.code] ?? 'Request failed'
+    return new ApiError(title, body.error.message)
   }
-
-  throw new ApiError(
+  return new ApiError(
     'Processing failed',
     'The server could not process the file. Make sure the backend is running and try again.',
   )
+}
+
+// Triggers a browser download for data that is already in memory.
+function saveFile(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  // Give the browser a moment to start the download before releasing it.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
