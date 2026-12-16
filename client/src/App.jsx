@@ -1,45 +1,90 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import AppHeader from './components/AppHeader.jsx'
+import UploadPanel from './components/UploadPanel.jsx'
+import EmptyState from './components/EmptyState.jsx'
+import SummaryCards from './components/SummaryCards.jsx'
+import FlaggedRecordsTable from './components/FlaggedRecordsTable.jsx'
+import { ApiError, validateFile } from './api/validationApi.js'
+import './App.css'
 
-// Stage 1 only: confirm the frontend can reach the backend through the
-// Vite dev proxy. This screen is replaced by the real upload workspace later.
-function App() {
-  const [health, setHealth] = useState({ state: 'loading' })
+// Screen flow: choose a file -> validate -> results.
+// All validation happens on the backend; this component only holds state.
+export default function App() {
+  const [file, setFile] = useState(null)
+  const [isValidating, setIsValidating] = useState(false)
+  const [error, setError] = useState(null) // { title, message }
+  const [result, setResult] = useState(null) // response from /api/validate
 
-  useEffect(() => {
-    fetch('/api/health')
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return response.json()
-      })
-      .then((data) => setHealth({ state: 'ok', data }))
-      .catch(() => setHealth({ state: 'error' }))
-  }, [])
+  function handleSelect(chosenFile) {
+    setFile(chosenFile)
+    setError(null)
+  }
+
+  function handleReject(problem) {
+    setFile(null)
+    setError(problem)
+  }
+
+  async function handleValidate() {
+    if (!file) return
+    setIsValidating(true)
+    setError(null)
+    try {
+      setResult(await validateFile(file))
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? { title: err.title, message: err.message }
+          : { title: 'Something went wrong', message: 'Please try again.' },
+      )
+    } finally {
+      setIsValidating(false)
+    }
+  }
+
+  function handleReset() {
+    setFile(null)
+    setError(null)
+    setResult(null)
+  }
 
   return (
-    <main className="stage1">
-      <h1>WellCheck</h1>
-      <p className="subtitle">Well Test Data Quality Checker · v1.0</p>
+    <div className="app">
+      <AppHeader />
 
-      <section className={`status status-${health.state}`} aria-live="polite">
-        {health.state === 'loading' && <p>Checking backend connection…</p>}
-        {health.state === 'ok' && (
-          <>
-            <p><strong>Backend connected.</strong></p>
-            <p>
-              Service: {health.data.service} · Status: {health.data.status} ·
-              Checked at: {health.data.timestamp}
-            </p>
-          </>
+      <main className="workspace">
+        {result ? (
+          <div className="results">
+            <div className="results-header">
+              <div className="results-heading">
+                <h1>Validation results</h1>
+                <p className="results-file">
+                  <span className="results-file-label">File</span> {result.filename}
+                </p>
+              </div>
+              <button type="button" className="btn btn-secondary" onClick={handleReset}>
+                Validate another file
+              </button>
+            </div>
+            <SummaryCards result={result} />
+            <FlaggedRecordsTable records={result.records} />
+          </div>
+        ) : (
+          <div className="start-layout">
+            <h1 className="visually-hidden">WellCheck</h1>
+            <UploadPanel
+              file={file}
+              isValidating={isValidating}
+              error={error}
+              onSelect={handleSelect}
+              onReject={handleReject}
+              onDismissError={() => setError(null)}
+              onValidate={handleValidate}
+            />
+            <EmptyState />
+          </div>
         )}
-        {health.state === 'error' && (
-          <p>
-            <strong>Backend not reachable.</strong> Make sure the server is
-            running on port 3001.
-          </p>
-        )}
-      </section>
-    </main>
+      </main>
+    </div>
   )
 }
-
-export default App

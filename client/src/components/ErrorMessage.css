@@ -1,0 +1,51 @@
+.error-banner {
+  padding: 0.75rem 0.85rem 0.85rem;
+  border: 1px solid var(--alarm);
+  border-left-width: 6px;
+  border-radius: var(--radius);
+  background: var(--alarm-tint);
+}
+
+.error-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.error-banner-tag {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--alarm-ink);
+}
+
+.error-banner-dismiss {
+  margin-left: auto;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.error-banner-dismiss:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.error-banner-title {
+  margin-top: 0.4rem;
+  font-weight: 600;
+}
+
+.error-banner-text {
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}

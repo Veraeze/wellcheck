@@ -6,8 +6,8 @@ WellCheck validates well test data in CSV format against predefined data-quality
 rules and reports errors and warnings before the data is used for engineering
 analysis.
 
-> Status: **Stage 3 (validation engine) complete.** The results screen and the
-> downloadable report are not implemented yet.
+> Status: **Stage 4 (frontend) complete.** The downloadable report is not
+> implemented yet.
 
 ## Project structure
 
@@ -17,6 +17,20 @@ wellcheck/
   client/               React + Vite frontend
     vite.config.js      dev proxy: /api -> http://localhost:3001
     src/
+      App.jsx           screen state: choose file -> validate -> results
+      config.js         display-only: required columns, 5 MB limit
+      rules.js          display-only: rule letters (A to H) and names
+      api/
+        validationApi.js  calls /api/validate, turns failures into messages
+      components/
+        AppHeader.jsx         name, subtitle, API status lamp, version
+        SectionLabel.jsx      technical section headings
+        UploadPanel.jsx       drag-and-drop, browse, quick file checks
+        EmptyState.jsx        what WellCheck does, before any upload
+        SummaryCards.jsx      status bar + record and issue readouts
+        FlaggedRecordsTable.jsx  exceptions list; cards on phones
+        ErrorMessage.jsx      alarm-style error banner
+        icons.jsx             inline SVG icons and severity markers
   server/               Node.js + Express backend
     src/
       app.js            builds the Express app (no listen)
@@ -74,10 +88,40 @@ requests to the Express backend, so no CORS configuration is needed.
 To run the apps separately instead, use `npm run dev` inside `server/` and inside
 `client/` in two terminals.
 
-## Verify the connection
+## Interface design
 
-1. Open http://localhost:5173. The page should show **Backend connected**.
-2. Or call the endpoint directly:
+The interface follows the principles of a high-performance HMI (ISA-101), the
+style used for modern plant control screens:
+
+- **Greyscale when normal.** Colour is reserved for abnormal states, so red and
+  amber always mean "look here". A readout such as *Invalid* only turns red
+  when its value is above zero.
+- **Shape as well as colour.** Errors are marked with a red square and warnings
+  with an amber triangle, so severity still reads for colour-blind users.
+- **Values at fault are boxed** in the exceptions list, the way an HMI marks an
+  abnormal measurement.
+- **Data in monospace** (IBM Plex Mono) so numbers line up; IBM Plex Sans for
+  text. Both fonts are bundled with the app through `@fontsource`, so no
+  external font service is called.
+- The header shows a live **API status lamp** from `GET /api/health`.
+
+## Using the app
+
+1. Open http://localhost:5173.
+2. Drag a CSV onto the upload area, or press **Browse files**.
+3. Press **Validate file**.
+4. Review the summary and the exceptions list. Values at fault are boxed in red
+   (error) or amber (warning). On phones each flagged record is shown as a card.
+5. Press **Validate another file** to start again.
+
+The frontend contains no validation rules. It only sends the file to the
+backend and displays the results. It does check the file name and size before
+uploading so the user gets instant feedback, but the backend repeats those
+checks and has the final say.
+
+## Verify the backend
+
+1. Call the health endpoint:
    ```bash
    curl http://localhost:3001/api/health
    curl http://localhost:5173/api/health   # through the Vite proxy
@@ -86,7 +130,6 @@ To run the apps separately instead, use `npm run dev` inside `server/` and insid
    ```json
    { "status": "ok", "service": "wellcheck-api", "timestamp": "..." }
    ```
-3. Stop the backend and reload the page: it should show **Backend not reachable**.
 
 ## Tests
 
