@@ -106,5 +106,8 @@ test('formula-like text is neutralised, but negative numbers are untouched', () 
   assert.equal(escapeCsvValue('=SUM(A1:A9)'), "'=SUM(A1:A9)")
   assert.equal(escapeCsvValue('@cmd'), "'@cmd")
   assert.equal(escapeCsvValue('-abc'), "'-abc")
+  // A huge negative number is invalid, but it is still written unchanged.
+  const hugeNegative = `-${'9'.repeat(400)}`
+  assert.equal(escapeCsvValue(hugeNegative), hugeNegative)
   assert.equal(escapeCsvValue('=HYPERLINK("x")'), `"'=HYPERLINK(""x"")"`)
 })

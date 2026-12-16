@@ -105,6 +105,18 @@ describe('rule D: numeric values', () => {
     assert.deepEqual(fields, ['oil_rate', 'water_rate', 'gas_rate', 'choke_size'])
   })
 
+  test('a number too large to represent is rejected, not read as Infinity', () => {
+    const huge = '9'.repeat(400) // matches the number pattern, but Number() gives Infinity
+    assert.equal(Number(huge), Infinity)
+    assert.equal(parseNumber(huge), null)
+    assert.equal(parseNumber(`-${huge}`), null)
+
+    const { records } = run([`W1,2026-11-10,${huge},1,1,1,1`])
+    assert.equal(records[0].status, 'INVALID')
+    assert.deepEqual(codes(records[0]), ['INVALID_NUMBER'])
+    assert.equal(issueFor(records[0], 'INVALID_NUMBER').field, 'oil_rate')
+  })
+
   test('decimals and signs parse correctly', () => {
     assert.equal(parseNumber('450.5'), 450.5)
     assert.equal(parseNumber('.5'), 0.5)

@@ -1,4 +1,4 @@
-import { parseNumber } from '../validators/numericChecks.js'
+import { looksNumeric } from '../validators/numericChecks.js'
 
 // Columns added after the original columns in the report.
 export const REPORT_COLUMNS = [
@@ -50,10 +50,11 @@ export function escapeCsvValue(value) {
 
 // CSV injection guard: spreadsheet programs run a cell that starts with
 // = + - @ (or a tab/carriage return) as a formula. Such text gets a leading
-// apostrophe so it is shown as text. Real numbers like -15 are left alone,
-// so measurements are never altered.
+// apostrophe so it is shown as text. Anything written as a number, like -15,
+// is left alone (even if it is too large to be valid), so measurements are
+// never altered.
 function guardFormula(text) {
-  if (/^[=+\-@\t\r]/.test(text) && parseNumber(text) === null) {
+  if (/^[=+\-@\t\r]/.test(text) && !looksNumeric(text)) {
     return `'${text}`
   }
   return text

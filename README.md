@@ -86,7 +86,7 @@ There is no database: everything is processed in memory per request.
 ### Install
 
 ```bash
-git clone <your-repo-url> wellcheck
+git clone https://github.com/Veraeze/wellcheck.git
 cd wellcheck
 npm run install:all
 ```
@@ -128,7 +128,7 @@ save it to the phone first (for example in Files or iCloud Drive).
 ### Check that it works
 
 ```bash
-npm test                                       # 63 backend tests
+npm test                                       # 64 backend tests
 curl http://localhost:5173/api/health          # {"status":"ok",...} through the proxy
 curl -F "file=@sample-data/well_tests_field_demo.csv" http://localhost:5173/api/validate
 ```
@@ -412,7 +412,7 @@ style used for modern plant control screens:
 npm test
 ```
 
-63 tests run with Node's built-in test runner. The validation engine is tested
+64 tests run with Node's built-in test runner. The validation engine is tested
 independently of the interface, and the HTTP endpoints are tested with real
 multipart uploads against the app on a random port.
 
@@ -462,3 +462,5 @@ Not part of v1.0, listed for a later version:
 - Report export as Excel (`.xlsx`)
 - Report export as Word (`.docx`)
 - Report export as PDF
+- Editing flagged values in the app and re-validating them, while the
+  original upload stays unchanged

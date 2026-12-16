@@ -5,11 +5,18 @@ import { isBlank } from './requiredFields.js'
 // Rejects thousands separators (1,200), units (32in), Infinity, hex, etc.
 const NUMBER_PATTERN = /^[+-]?(\d+(\.\d*)?|\.\d+)$/
 
+// True when the text is written like a plain decimal number, whatever its size.
+export function looksNumeric(value) {
+  return NUMBER_PATTERN.test(String(value).trim())
+}
+
 // Returns the value as a number, or null if it is blank or not a valid number.
+// A digit string too long for JavaScript (hundreds of digits) matches the
+// pattern but converts to Infinity, so non-finite results are rejected too.
 export function parseNumber(value) {
-  if (isBlank(value)) return null
-  const text = String(value).trim()
-  return NUMBER_PATTERN.test(text) ? Number(text) : null
+  if (isBlank(value) || !looksNumeric(value)) return null
+  const number = Number(String(value).trim())
+  return Number.isFinite(number) ? number : null
 }
 
 // Rules D to G. A missing value is reported by checkRequiredFields, not here,
